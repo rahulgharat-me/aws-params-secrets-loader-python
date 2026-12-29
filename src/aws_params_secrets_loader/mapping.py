@@ -27,6 +27,15 @@ GROUPS = ("shared", "app", "custom", "secrets")
 _MAPPING_KEYS = ("app_prefix", *GROUPS)
 _ENTRY_KEYS = ("name", "required", "default", "data_type")
 _SECRET_ENTRY_KEYS = ("name", "required", "data_type", "required_keys")
+_ALIASES = {
+    "app-prefix": "app_prefix",
+    "appPrefix": "app_prefix",
+    "data-type": "data_type",
+    "dataType": "data_type",
+    "required-keys": "required_keys",
+    "requiredKeys": "required_keys",
+}
+"""Other spellings, so Python and Node.js apps can share one JSON mapping."""
 
 
 class _Name(TypedDict):
@@ -71,6 +80,17 @@ class ResolvedEntry:
 
 def _show(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, default=repr)
+
+
+def _resolve_aliases(options: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """The options with this package's spelling, and a problem for each one given in two spellings."""
+    problems = []
+    spelling: dict[str, str] = {}
+    for given in options:
+        first = spelling.setdefault(_ALIASES.get(given, given), given)
+        if first != given:
+            problems.append(f'has both "{first}" and "{given}": use one')
+    return {key: options[given] for key, given in spelling.items()}, problems
 
 
 def _is_segment(value: object) -> bool:
@@ -165,13 +185,14 @@ def resolve_names(env: str, mapping: Mapping[str, Any]) -> dict[str, ResolvedEnt
     if not isinstance(mapping, Mapping):
         raise TypeError("Provide parameters: a dict with app_prefix, shared, app, custom and secrets.")
 
+    mapping, problems = _resolve_aliases(mapping)
     base_path = {
         "shared": f"/{env}/shared/",
         "app": f"/{env}/{mapping.get('app_prefix')}/",
         "custom": f"/{env}/",
         "secrets": f"/{env}/",
     }
-    problems = _check_shape(mapping)
+    problems += _check_shape(mapping)
     resolved: dict[str, ResolvedEntry] = {}
     for group in GROUPS:
         entries = mapping.get(group)
@@ -184,12 +205,13 @@ def resolve_names(env: str, mapping: Mapping[str, Any]) -> dict[str, ResolvedEnt
             if not isinstance(short_name, str) or not short_name.strip():
                 problems.append(f"{group}: short name {_show(short_name)} must be a non-empty string")
                 continue
-            entry: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {"name": raw}
+            entry, spelling_problems = _resolve_aliases(raw if isinstance(raw, Mapping) else {"name": raw})
             is_secret = group == "secrets"
             name = entry.get("name")
             name_problem = _check_name(group, name)
             full_name = base_path[group] + str(name).lstrip("/")
             entry_problems = [
+                *spelling_problems,
                 name_problem or _check_limits(group, full_name),
                 *(_check_secret_entry(entry) if is_secret else _check_entry(entry)),
             ]

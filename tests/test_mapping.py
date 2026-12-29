@@ -126,3 +126,35 @@ def test_a_short_name_cannot_be_used_in_two_groups(group):
 def test_enforces_name_rules_and_limits(mapping, message):
     with pytest.raises(InvalidMappingError, match=message):
         resolve_names("dev", mapping)
+
+
+@pytest.mark.parametrize(
+    ("app_prefix", "data_type", "required_keys"),
+    [("app-prefix", "data-type", "required-keys"), ("appPrefix", "dataType", "requiredKeys")],
+)
+def test_accepts_the_spellings_of_a_shared_json_file(app_prefix, data_type, required_keys):
+    mapping = {
+        app_prefix: "web",
+        "app": {"port": {"name": "port", data_type: "integer"}},
+        "secrets": {"db": {"name": "db", required_keys: ["host"]}, "key": {"name": "key", data_type: "text"}},
+    }
+    names = resolve_names("dev", mapping)
+    assert (names["port"].name, names["port"].data_type) == ("/dev/web/port", "integer")
+    assert names["db"].required_keys == ("host",)
+    assert names["key"].data_type == "text"
+    with pytest.raises(InvalidMappingError, match='unknown data_type "int"'):
+        resolve_names("dev", {"shared": {"a": {"name": "a", data_type: "int"}}})
+
+
+def test_rejects_two_spellings_of_one_option():
+    mapping = {
+        "appPrefix": "a",
+        "app-prefix": "b",
+        "app": {"x": {"name": "x", "data-type": "json", "data_type": "text"}},
+    }
+    with pytest.raises(InvalidMappingError) as caught:
+        resolve_names("dev", mapping)
+    assert caught.value.problems == [
+        'has both "appPrefix" and "app-prefix": use one',
+        'app: "x" has both "data-type" and "data_type": use one',
+    ]

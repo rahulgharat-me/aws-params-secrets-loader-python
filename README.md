@@ -241,6 +241,34 @@ from aws_params_secrets_loader import ParameterMapping
 PARAMETERS: ParameterMapping = {...}
 ```
 
+### One JSON file for Python and Node.js
+
+The mapping can be a JSON file, shared with apps that use the [Node.js package](#coming-from-the-nodejs-package) 1.1.0 or later:
+
+```json
+{
+  "app-prefix": "billing",
+  "shared": { "mysql-host": { "name": "mysql-host", "required": true } },
+  "app": { "port": { "name": "port", "data-type": "integer" } },
+  "secrets": { "mysql-db": { "name": "mysql/billing", "required-keys": ["username", "password"] } }
+}
+```
+
+```python
+import json
+from pathlib import Path
+
+PARAMETERS = json.loads(Path(__file__).with_name("parameters.json").read_text())
+```
+
+```js
+const parameters = require("./parameters.json"); // Node.js
+```
+
+`app-prefix`, `data-type` and `required-keys` are the same as `app_prefix`, `data_type` and `required_keys`. The Node.js names (`appPrefix`, `dataType`, `requiredKeys`) work too. Giving one option in two spellings is an error.
+
+The check command reads the file as well: `--mapping parameters.json`. JSON can't hold comments, and an unknown key such as `"_comment"` is rejected.
+
 ## Secrets Manager
 
 Add **one entry per secret**. You get its JSON object, with the keys exactly as stored:
@@ -612,7 +640,7 @@ This does the same job as [`@rahulbuilds/aws-params-secrets-loader`](https://www
 
 | | Node.js | Python |
 |---|---|---|
-| Names | `appPrefix`, `dataType`, `requiredKeys` | `app_prefix`, `data_type`, `required_keys` |
+| Names | `appPrefix`, `dataType`, `requiredKeys` | `app_prefix`, `data_type`, `required_keys`; both [can use](#one-json-file-for-python-and-nodejs) `app-prefix`, `data-type`, `required-keys` |
 | Refresh interval | milliseconds | seconds |
 | A value that isn't set | `undefined` | `None` |
 | A `Secret` in JSON | `"****"` | raises `TypeError` |

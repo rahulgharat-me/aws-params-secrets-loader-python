@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aws-params-secrets-loader"
-version = "1.0.0"
+version = "1.1.0"
 description = "Load AWS SSM Parameter Store values and Secrets Manager secrets once at startup, typed and masked from logs."
 readme = "README.md"
 license = "MIT"
