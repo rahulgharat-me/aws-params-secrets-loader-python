@@ -1,0 +1,1 @@
+{ "shared": { "db-host": { "name": "db-host", "required": true } } }
